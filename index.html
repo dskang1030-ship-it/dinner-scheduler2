@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>저녁 약속 캘린더</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .app-header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .app-title {
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+        
+        .app-subtitle {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+        
+        .month-navigation {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 0 5px;
+        }
+        
+        .month-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            transition: all 0.3s;
+            touch-action: manipulation;
+        }
+        
+        .month-btn:hover {
+            background: #764ba2;
+        }
+        
+        .month-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .current-month {
+            font-size: 1.2em;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin-top: 15px;
+        }
+        
+        .weekday-header {
+            text-align: center;
+            font-weight: 600;
+            color: #667eea;
+            padding: 5px;
+            font-size: 0.8em;
+        }
+        
+        .calendar-day {
+            aspect-ratio: 1;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+            position: relative;
+            min-height: 60px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .calendar-day:active {
+            transform: scale(0.98);
+        }
+        
+        .calendar-day.other-month {
+            background: #f9f9f9;
+            color: #ccc;
+        }
+        
+        .calendar-day.full {
+            background: #ffe0e0;
+            border-color: #ff6b6b;
+        }
+        
+        .day-number {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.85em;
+            margin-bottom: 2px;
+        }
+        
+        .day-info {
+            font-size: 0.65em;
+            color: #666;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .reservation-item {
+            font-size: 0.9em;
+            color: #444;
+            background: #f0f4ff;
+            padding: 1px 3px;
+            border-radius: 3px;
+            margin-bottom: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .venue-info {
+            font-size: 0.9em;
+            color: #667eea;
+            background: #e8f0ff;
+            padding: 1px 3px;
+            border-radius: 3px;
+            margin-top: 2px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            width: 100%;
+            max-width: 500px;
+            margin: auto;
+            max-height: 90vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .modal-title {
+            font-size: 1.2em;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.8em;
+            cursor: pointer;
+            color: #666;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .form-group {
+            margin-bottom: 12px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 4px;
+            color: #555;
+            font-weight: 500;
+            font-size: 0.9em;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px; /* iOS 줌 방지 */
+            transition: border-color 0.3s;
+            -webkit-appearance: none;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            touch-action: manipulation;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:active {
+            background: #5a67d8;
+        }
+        
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+        
+        .btn-secondary:active {
+            background: #d0d0d0;
+        }
+        
+        .btn-danger {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .btn-danger:active {
+            background: #ff5252;
+        }
+        
+        .reservation-list {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .reservation-card {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .reservation-info {
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .reservation-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95em;
+        }
+        
+        .reservation-company {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 2px;
+        }
+        
+        .reservation-position {
+            font-size: 0.8em;
+            color: #888;
+            margin-top: 1px;
+        }
+        
+        .delete-reservation {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85em;
+            white-space: nowrap;
+        }
+        
+        .delete-reservation:active {
+            background: #ff5252;
+        }
+        
+        .venue-section {
+            background: #f0f4ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .venue-title {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 0.95em;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 15px;
+            font-style: italic;
+            font-size: 0.9em;
+        }
+        
+        /* 태블릿 대응 */
+        @media (min-width: 768px) {
+            body {
+                padding: 20px;
+            }
+            
+            .app-container {
+                padding: 30px;
+                border-radius: 20px;
+            }
+            
+            .app-title {
+                font-size: 2.5em;
+            }
+            
+            .current-month {
+                font-size: 1.5em;
+            }
+            
+            .calendar-grid {
+                gap: 10px;
+            }
+            
+            .calendar-day {
+                min-height: 100px;
+                padding: 8px;
+            }
+            
+            .day-number {
+                font-size: 1em;
+            }
+            
+            .modal-content {
+                padding: 30px;
+            }
+        }
+        
+        /* 작은 모바일 화면 대응 */
+        @media (max-width: 380px) {
+            .app-title {
+                font-size: 1.5em;
+            }
+            
+            .current-month {
+                font-size: 1em;
+            }
+            
+            .month-btn {
+                padding: 6px 10px;
+                font-size: 0.85em;
+            }
+            
+            .calendar-day {
+                min-height: 50px;
+            }
+            
+            .weekday-header {
+                font-size: 0.7em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function DinnerScheduler() {
+            const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11)); // 2025년 12월
+            const [selectedDate, setSelectedDate] = useState(null);
+            const [showModal, setShowModal] = useState(false);
+            const [reservations, setReservations] = useState({});
+            const [venues, setVenues] = useState({});
+            const [formData, setFormData] = useState({
+                name: '',
+                company: '',
+                department: '',
+                position: ''
+            });
+            const [venueData, setVenueData] = useState({
+                place: '',
+                time: ''
+            });
+
+            // 로컬 스토리지에서 데이터 불러오기
+            useEffect(() => {
+                const savedReservations = localStorage.getItem('dinnerReservations');
+                const savedVenues = localStorage.getItem('dinnerVenues');
+                
+                if (savedReservations) {
+                    setReservations(JSON.parse(savedReservations));
+                }
+                if (savedVenues) {
+                    setVenues(JSON.parse(savedVenues));
+                }
+            }, []);
+
+            // 데이터 저장
+            useEffect(() => {
+                localStorage.setItem('dinnerReservations', JSON.stringify(reservations));
+            }, [reservations]);
+
+            useEffect(() => {
+                localStorage.setItem('dinnerVenues', JSON.stringify(venues));
+            }, [venues]);
+
+            const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+
+            const getMonthDays = (date) => {
+                const year = date.getFullYear();
+                const month = date.getMonth();
+                const firstDay = new Date(year, month, 1);
+                const lastDay = new Date(year, month + 1, 0);
+                const startDay = firstDay.getDay();
+                
+                const days = [];
+                
+                // 이전 달 날짜들
+                const prevMonthLastDay = new Date(year, month, 0).getDate();
+                for (let i = startDay - 1; i >= 0; i--) {
+                    days.push({
+                        day: prevMonthLastDay - i,
+                        isCurrentMonth: false,
+                        date: new Date(year, month - 1, prevMonthLastDay - i)
+                    });
+                }
+                
+                // 현재 달 날짜들
+                for (let i = 1; i <= lastDay.getDate(); i++) {
+                    days.push({
+                        day: i,
+                        isCurrentMonth: true,
+                        date: new Date(year, month, i)
+                    });
+                }
+                
+                // 다음 달 날짜들
+                const remainingDays = 42 - days.length;
+                for (let i = 1; i <= remainingDays; i++) {
+                    days.push({
+                        day: i,
+                        isCurrentMonth: false,
+                        date: new Date(year, month + 1, i)
+                    });
+                }
+                
+                return days;
+            };
+
+            const formatDateKey = (date) => {
+                return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            };
+
+            const handleDateClick = (date) => {
+                const dateKey = formatDateKey(date);
+                setSelectedDate(date);
+                setShowModal(true);
+                
+                // 해당 날짜의 장소 정보가 있으면 불러오기
+                if (venues[dateKey]) {
+                    setVenueData(venues[dateKey]);
+                } else {
+                    setVenueData({ place: '', time: '' });
+                }
+            };
+
+            const handleAddReservation = () => {
+                if (!formData.name || !formData.company) {
+                    alert('이름과 회사는 필수 입력 항목입니다.');
+                    return;
+                }
+
+                const dateKey = formatDateKey(selectedDate);
+                const currentReservations = reservations[dateKey] || [];
+                
+                if (currentReservations.length >= 3) {
+                    alert('이 날짜는 이미 3명이 예약했습니다.');
+                    return;
+                }
+
+                setReservations({
+                    ...reservations,
+                    [dateKey]: [...currentReservations, { ...formData, id: Date.now() }]
+                });
+
+                setFormData({ name: '', company: '', department: '', position: '' });
+            };
+
+            const handleDeleteReservation = (dateKey, reservationId) => {
+                const updatedReservations = reservations[dateKey].filter(r => r.id !== reservationId);
+                
+                if (updatedReservations.length === 0) {
+                    const newReservations = { ...reservations };
+                    delete newReservations[dateKey];
+                    setReservations(newReservations);
+                } else {
+                    setReservations({
+                        ...reservations,
+                        [dateKey]: updatedReservations
+                    });
+                }
+            };
+
+            const handleSaveVenue = () => {
+                const dateKey = formatDateKey(selectedDate);
+                
+                if (!venueData.place && !venueData.time) {
+                    const newVenues = { ...venues };
+                    delete newVenues[dateKey];
+                    setVenues(newVenues);
+                } else {
+                    setVenues({
+                        ...venues,
+                        [dateKey]: { ...venueData }
+                    });
+                }
+            };
+
+            const handleCloseModal = () => {
+                setShowModal(false);
+                setFormData({ name: '', company: '', department: '', position: '' });
+                setVenueData({ place: '', time: '' });
+            };
+
+            const changeMonth = (direction) => {
+                const newMonth = new Date(currentMonth);
+                newMonth.setMonth(currentMonth.getMonth() + direction);
+                
+                // 2025년 12월부터 2026년 12월까지 허용
+                const minDate = new Date(2025, 11);
+                const maxDate = new Date(2026, 11);
+                
+                if (newMonth >= minDate && newMonth <= maxDate) {
+                    setCurrentMonth(newMonth);
+                }
+            };
+
+            return (
+                <div className="app-container">
+                    <div className="app-header">
+                        <h1 className="app-title">🍽️ 저녁 약속 캘린더</h1>
+                        <p className="app-subtitle">원하는 날짜를 터치하여 저녁 약속을 관리하세요</p>
+                    </div>
+
+                    <div className="month-navigation">
+                        <button 
+                            className="month-btn" 
+                            onClick={() => changeMonth(-1)}
+                            disabled={currentMonth.getTime() === new Date(2025, 11).getTime()}
+                        >
+                            ◀ 이전
+                        </button>
+                        <div className="current-month">
+                            {currentMonth.getFullYear()}년 {currentMonth.getMonth() + 1}월
+                        </div>
+                        <button 
+                            className="month-btn" 
+                            onClick={() => changeMonth(1)}
+                            disabled={currentMonth.getTime() === new Date(2026, 11).getTime()}
+                        >
+                            다음 ▶
+                        </button>
+                    </div>
+
+                    <div className="calendar-grid">
+                        {weekdays.map(day => (
+                            <div key={day} className="weekday-header">{day}</div>
+                        ))}
+                        
+                        {getMonthDays(currentMonth).map((dayInfo, index) => {
+                            const dateKey = formatDateKey(dayInfo.date);
+                            const dayReservations = reservations[dateKey] || [];
+                            const dayVenue = venues[dateKey];
+                            const isFull = dayReservations.length >= 3;
+                            
+                            return (
+                                <div
+                                    key={index}
+                                    className={`calendar-day ${!dayInfo.isCurrentMonth ? 'other-month' : ''} ${isFull ? 'full' : ''}`}
+                                    onClick={() => dayInfo.isCurrentMonth && handleDateClick(dayInfo.date)}
+                                >
+                                    <div className="day-number">{dayInfo.day}</div>
+                                    {dayReservations.length > 0 && (
+                                        <div className="day-info">
+                                            {dayReservations.slice(0, 2).map((res, idx) => (
+                                                <div key={idx} className="reservation-item">
+                                                    {res.name}
+                                                </div>
+                                            ))}
+                                            {dayReservations.length > 2 && (
+                                                <div className="reservation-item">...</div>
+                                            )}
+                                            <div style={{fontSize: '0.9em', color: isFull ? '#ff6b6b' : '#667eea', marginTop: '1px', fontWeight: '600'}}>
+                                                {dayReservations.length}/3
+                                            </div>
+                                        </div>
+                                    )}
+                                    {dayVenue && dayVenue.place && (
+                                        <div className="venue-info">
+                                            📍 {dayVenue.place}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {showModal && (
+                        <div className="modal-overlay" onClick={handleCloseModal}>
+                            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                                <div className="modal-header">
+                                    <h2 className="modal-title">
+                                        {selectedDate.getFullYear()}년 {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
+                                    </h2>
+                                    <button className="close-btn" onClick={handleCloseModal}>×</button>
+                                </div>
+
+                                <div className="venue-section">
+                                    <div className="venue-title">📍 모임 정보</div>
+                                    <div className="form-group">
+                                        <label className="form-label">장소</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="예: 강남역 스시집"
+                                            value={venueData.place}
+                                            onChange={(e) => setVenueData({...venueData, place: e.target.value})}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">시간</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="예: 오후 7시"
+                                            value={venueData.time}
+                                            onChange={(e) => setVenueData({...venueData, time: e.target.value})}
+                                        />
+                                    </div>
+                                    <button className="btn btn-primary" onClick={handleSaveVenue}>
+                                        장소 정보 저장
+                                    </button>
+                                </div>
+
+                                <div style={{marginTop: '20px', marginBottom: '20px'}}>
+                                    <h3 style={{color: '#333', marginBottom: '15px', fontSize: '1.1em'}}>새 예약 추가</h3>
+                                    <div className="form-group">
+                                        <label className="form-label">이름 *</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="홍길동"
+                                            value={formData.name}
+                                            onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">회사 *</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="삼성전자"
+                                            value={formData.company}
+                                            onChange={(e) => setFormData({...formData, company: e.target.value})}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">소속/부서</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="개발팀"
+                                            value={formData.department}
+                                            onChange={(e) => setFormData({...formData, department: e.target.value})}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">직책/직급</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="과장"
+                                            value={formData.position}
+                                            onChange={(e) => setFormData({...formData, position: e.target.value})}
+                                        />
+                                    </div>
+                                    <button 
+                                        className="btn btn-primary" 
+                                        onClick={handleAddReservation}
+                                        disabled={reservations[formatDateKey(selectedDate)]?.length >= 3}
+                                        style={{width: '100%'}}
+                                    >
+                                        예약 추가 ({reservations[formatDateKey(selectedDate)]?.length || 0}/3)
+                                    </button>
+                                </div>
+
+                                <div className="reservation-list">
+                                    <h3 style={{color: '#333', marginBottom: '15px', fontSize: '1.1em'}}>현재 예약 목록</h3>
+                                    {reservations[formatDateKey(selectedDate)]?.length > 0 ? (
+                                        reservations[formatDateKey(selectedDate)].map(reservation => (
+                                            <div key={reservation.id} className="reservation-card">
+                                                <div className="reservation-info">
+                                                    <div className="reservation-name">{reservation.name}</div>
+                                                    <div className="reservation-company">
+                                                        {reservation.company} {reservation.department && `/ ${reservation.department}`}
+                                                    </div>
+                                                    {reservation.position && (
+                                                        <div className="reservation-position">
+                                                            {reservation.position}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <button 
+                                                    className="delete-reservation"
+                                                    onClick={() => handleDeleteReservation(formatDateKey(selectedDate), reservation.id)}
+                                                >
+                                                    삭제
+                                                </button>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="empty-state">예약이 없습니다</div>
+                                    )}
+                                </div>
+
+                                <div className="btn-group">
+                                    <button className="btn btn-secondary" onClick={handleCloseModal}>
+                                        닫기
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<DinnerScheduler />, document.getElementById('root'));
+    </script>
+</body>
+</html>
